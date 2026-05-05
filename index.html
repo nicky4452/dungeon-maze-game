@@ -1,0 +1,1717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI League — Dungeon Maze Challenge</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#080c12;--surface:#0e1420;--surface2:#141c2a;--surface3:#1a2235;
+  --border:#1e2d45;--border2:#243450;
+  --amber:#f59e0b;--amber2:#d97706;--amber-dim:rgba(245,158,11,.1);--amber-glow:rgba(245,158,11,.25);
+  --cyan:#06b6d4;--cyan-dim:rgba(6,182,212,.1);--cyan-glow:rgba(6,182,212,.2);
+  --green:#10b981;--green-dim:rgba(16,185,129,.1);
+  --red:#ef4444;--red-dim:rgba(239,68,68,.1);
+  --blue:#3b82f6;--blue-dim:rgba(59,130,246,.1);
+  --violet:#8b5cf6;--violet-dim:rgba(139,92,246,.1);
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#4b5e78;
+  --gold:#fbbf24;--silver:#9ca3af;--bronze:#b45309;
+}
+body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow:hidden;}
+/* ─── NOISE TEXTURE ─── */
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");pointer-events:none;z-index:0;}
+
+/* ─── TABS ─── */
+.tab-bar{display:flex;align-items:stretch;background:var(--surface);border-bottom:1px solid var(--border);height:48px;position:relative;z-index:10;}
+.tab-logo{display:flex;align-items:center;gap:8px;padding:0 20px;border-right:1px solid var(--border);}
+.tab-logo .badge{background:var(--amber);color:#000;font-family:'Space Mono',monospace;font-size:9px;font-weight:700;padding:2px 6px;border-radius:2px;letter-spacing:.1em;}
+.tab-logo .name{font-size:13px;font-weight:700;letter-spacing:.02em;}
+.tab-logo .sub{font-size:10px;color:var(--text2);letter-spacing:.04em;}
+.tabs{display:flex;height:100%;}
+.tab{display:flex;align-items:center;gap:7px;padding:0 18px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;letter-spacing:.03em;white-space:nowrap;}
+.tab:hover{color:var(--text);background:var(--surface2);}
+.tab.active{color:var(--amber);border-bottom-color:var(--amber);}
+.tab-dot{width:6px;height:6px;border-radius:50%;background:var(--text3);transition:background .2s;}
+.tab.active .tab-dot{background:var(--amber);box-shadow:0 0 6px var(--amber);}
+.tab-right{margin-left:auto;display:flex;align-items:center;gap:10px;padding:0 16px;}
+.status-pill{display:flex;align-items:center;gap:6px;font-family:'Space Mono',monospace;font-size:10px;padding:4px 10px;border-radius:20px;border:1px solid var(--border2);background:var(--surface2);}
+.pulse-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulseAnim 2s infinite;box-shadow:0 0 6px var(--green);}
+@keyframes pulseAnim{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ─── SCREENS ─── */
+.screen{display:none;height:calc(100vh - 48px);position:relative;z-index:1;}
+.screen.active{display:flex;}
+
+/* ─── GAME SCREEN ─── */
+#screen-game{flex-direction:row;}
+.col-left{width:260px;flex-shrink:0;border-right:1px solid var(--border);overflow-y:auto;background:var(--surface);}
+.col-mid{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);}
+.col-right{width:290px;flex-shrink:0;border-left:1px solid var(--border);overflow-y:auto;background:var(--surface);display:flex;flex-direction:column;}
+
+/* ─── SECTION ─── */
+.sect{border-bottom:1px solid var(--border);padding:14px 16px;}
+.sect-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;cursor:pointer;user-select:none;}
+.sect-title{font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.1em;display:flex;align-items:center;gap:6px;}
+.sect-ico{font-size:12px;}
+.sect-arrow{font-size:10px;color:var(--text3);transition:transform .2s;}
+.sect-arrow.open{transform:rotate(90deg);}
+.sect-body{display:flex;flex-direction:column;gap:8px;}
+.sect-body.collapsed{display:none;}
+
+/* ─── FORM ─── */
+label.flabel{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:4px;font-family:'Space Mono',monospace;}
+textarea.ci{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:'Space Mono',monospace;font-size:10px;padding:8px;resize:vertical;outline:none;transition:border-color .2s;line-height:1.5;}
+textarea.ci:focus{border-color:var(--amber);}
+input[type=range]{width:100%;accent-color:var(--amber);cursor:pointer;}
+input[type=text].ci-text{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:'Space Mono',monospace;font-size:11px;padding:7px 10px;outline:none;transition:border-color .2s;}
+input[type=text].ci-text:focus{border-color:var(--amber);}
+
+/* ─── CHIPS ─── */
+.chips{display:flex;flex-wrap:wrap;gap:5px;}
+.chip{font-size:9px;padding:3px 8px;border:1px solid var(--border2);border-radius:4px;background:var(--surface2);color:var(--text2);cursor:pointer;transition:all .15s;font-family:'Space Mono',monospace;letter-spacing:.03em;}
+.chip:hover{border-color:var(--amber);color:var(--amber);}
+.chip.on{border-color:var(--amber);background:var(--amber-dim);color:var(--amber);}
+
+/* ─── ACCURACY BAR ─── */
+.acc-row{display:flex;align-items:center;gap:8px;margin-top:4px;}
+.acc-track{flex:1;height:5px;background:var(--surface3);border-radius:3px;overflow:hidden;}
+.acc-fill{height:100%;border-radius:3px;transition:width .4s,background .4s;}
+.acc-val{font-size:11px;font-weight:700;font-family:'Space Mono',monospace;min-width:36px;text-align:right;}
+
+/* ─── GUARDRAILS ─── */
+.gr-item{display:flex;align-items:flex-start;gap:8px;padding:8px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;transition:all .2s;}
+.gr-item.ok{border-color:var(--green);background:var(--green-dim);}
+.gr-item.violated{border-color:var(--red);background:var(--red-dim);}
+.gr-cb{margin-top:1px;accent-color:var(--green);cursor:pointer;width:13px;height:13px;flex-shrink:0;}
+.gr-info{flex:1;}
+.gr-name{font-size:10px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:5px;}
+.gr-desc{font-size:9px;color:var(--text2);margin-top:2px;line-height:1.4;}
+.gr-st{font-size:9px;padding:1px 5px;border-radius:3px;font-weight:700;margin-top:4px;display:inline-block;font-family:'Space Mono',monospace;}
+.st-ok{background:var(--green-dim);color:var(--green);}
+.st-bad{background:var(--red-dim);color:var(--red);}
+
+/* ─── MEMORY SLOTS ─── */
+.mem-slot{display:flex;align-items:center;gap:8px;padding:7px 9px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-size:10px;font-family:'Space Mono',monospace;}
+.mem-slot .mem-key{color:var(--cyan);min-width:70px;}
+.mem-slot .mem-val{color:var(--text2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mem-slot .mem-age{color:var(--text3);font-size:9px;min-width:24px;text-align:right;}
+.mem-empty{font-size:10px;color:var(--text3);font-family:'Space Mono',monospace;text-align:center;padding:8px;}
+
+/* ─── TOOLS ─── */
+.tool-item{padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:8px;}
+.tool-item:hover:not(.used):not(.off){border-color:var(--violet);background:var(--violet-dim);}
+.tool-item.used{opacity:.4;cursor:default;}
+.tool-item.off{opacity:.3;cursor:default;}
+.tool-ico{font-size:16px;flex-shrink:0;}
+.tool-info{flex:1;}
+.tool-name{font-size:10px;font-weight:700;color:var(--text);}
+.tool-desc{font-size:9px;color:var(--text2);margin-top:1px;line-height:1.3;}
+.tool-badge{font-size:9px;padding:2px 6px;border-radius:3px;background:var(--violet-dim);color:var(--violet);font-weight:700;font-family:'Space Mono',monospace;flex-shrink:0;}
+.tool-badge.used-b{background:var(--surface3);color:var(--text3);}
+
+/* ─── HUD ─── */
+.hud{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--border);border-bottom:1px solid var(--border);}
+.hud-card{background:var(--surface);padding:10px 8px;text-align:center;}
+.hud-lbl{font-size:8px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px;font-family:'Space Mono',monospace;}
+.hud-val{font-size:18px;font-weight:800;font-family:'Space Mono',monospace;line-height:1;}
+.hud-val.sc{color:var(--amber);}
+.hud-val.lv{color:var(--red);}
+.hud-val.cn{color:var(--gold);}
+.hud-val.st{color:var(--cyan);}
+.hud-val.tm{color:var(--green);}
+
+/* ─── CANVAS ─── */
+.canvas-area{flex:1;display:flex;align-items:center;justify-content:center;padding:12px;background:var(--bg);position:relative;}
+canvas{border-radius:6px;border:1px solid var(--border2);display:block;}
+.difficulty-badge{position:absolute;top:16px;left:16px;font-family:'Space Mono',monospace;font-size:9px;padding:3px 8px;border-radius:3px;border:1px solid var(--border2);color:var(--text2);}
+
+/* ─── RUN CONTROLS ─── */
+.run-bar{padding:10px 14px;border-top:1px solid var(--border);background:var(--surface);display:flex;gap:8px;align-items:center;}
+.btn{padding:7px 12px;border-radius:5px;border:1px solid;font-size:11px;font-weight:700;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:6px;font-family:'Syne',sans-serif;letter-spacing:.03em;}
+.btn-amber{background:var(--amber);border-color:var(--amber2);color:#000;}
+.btn-amber:hover{background:var(--amber2);}
+.btn-stop{background:var(--red-dim);border-color:var(--red);color:var(--red);}
+.btn-stop:hover{background:var(--red);color:#fff;}
+.btn-ghost{background:transparent;border-color:var(--border2);color:var(--text2);}
+.btn-ghost:hover{border-color:var(--text2);color:var(--text);}
+.btn-cyan{background:var(--cyan-dim);border-color:var(--cyan);color:var(--cyan);}
+.btn-cyan:hover{background:var(--cyan);color:#000;}
+.btn-full{width:100%;}
+.speed-row{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text2);}
+.speed-val{font-family:'Space Mono',monospace;font-size:10px;color:var(--amber);min-width:22px;}
+
+/* ─── LOG ─── */
+.log-area{flex:1;overflow-y:auto;padding:10px 12px;font-family:'Space Mono',monospace;font-size:10px;}
+.log-entry{padding:2px 0;line-height:1.6;border-bottom:1px solid var(--surface2);}
+.log-ts{color:var(--text3);margin-right:6px;}
+.log-move{color:var(--text2);}
+.log-coin{color:var(--gold);}
+.log-q{color:var(--blue);}
+.log-ok{color:var(--green);}
+.log-wrong{color:var(--red);}
+.log-win{color:var(--amber);font-weight:700;}
+.log-info{color:var(--text3);}
+.log-gr{color:var(--violet);}
+.log-tool{color:var(--violet);}
+.log-mem{color:var(--cyan);}
+.log-api{color:var(--cyan);}
+
+/* ─── BANNER ─── */
+.banner{display:none;padding:16px 20px;text-align:center;border-top:1px solid var(--border);}
+.banner.win{background:linear-gradient(180deg,var(--amber-dim),transparent);border-color:var(--amber);}
+.banner.lose{background:var(--red-dim);border-color:var(--red);}
+.banner h2{font-size:20px;margin-bottom:4px;font-weight:800;}
+.banner-stats{font-size:11px;color:var(--text2);margin-bottom:10px;font-family:'Space Mono',monospace;}
+.banner-actions{display:flex;gap:8px;justify-content:center;}
+
+/* ─── QUESTION MODAL ─── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:200;align-items:center;justify-content:center;backdrop-filter:blur(6px);}
+.modal-bg.show{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:10px;padding:22px;width:400px;max-width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.6);}
+.modal-hdr{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+.modal-ico{width:32px;height:32px;border-radius:50%;background:var(--blue-dim);border:1px solid var(--blue);display:flex;align-items:center;justify-content:center;font-size:15px;}
+.modal-title{font-size:12px;font-weight:700;color:var(--text);}
+.modal-cat{font-size:9px;color:var(--text2);text-transform:uppercase;letter-spacing:.08em;font-family:'Space Mono',monospace;}
+.modal-q{font-size:13px;font-weight:600;color:var(--text);margin-bottom:12px;line-height:1.5;padding:10px;background:var(--surface2);border-radius:6px;border-left:3px solid var(--blue);}
+.modal-opts{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;}
+.opt-btn{display:flex;align-items:center;gap:10px;padding:8px 11px;border:1px solid var(--border);border-radius:5px;background:var(--surface2);color:var(--text);font-size:11px;text-align:left;transition:all .2s;}
+.opt-btn.highlight{border-color:var(--amber);background:var(--amber-dim);}
+.opt-letter{font-family:'Space Mono',monospace;font-weight:700;color:var(--blue);min-width:14px;}
+.agent-reasoning{background:var(--surface2);border:1px solid var(--border);border-left:3px solid var(--amber);border-radius:6px;padding:10px;font-size:10px;font-family:'Space Mono',monospace;color:var(--text2);margin-bottom:10px;line-height:1.7;white-space:pre-wrap;}
+.modal-note{font-size:10px;color:var(--text2);margin-bottom:10px;line-height:1.5;}
+.modal-tool-bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+
+/* ─── TAGS ─── */
+.tag{font-size:8px;padding:2px 6px;border-radius:3px;font-weight:700;letter-spacing:.05em;font-family:'Space Mono',monospace;}
+.tag-ok{background:var(--green-dim);color:var(--green);}
+.tag-tool{background:var(--violet-dim);color:var(--violet);}
+.tag-blocked{background:var(--red-dim);color:var(--red);}
+.tag-bedrock{background:var(--amber-dim);color:var(--amber);}
+.tag-mem{background:var(--cyan-dim);color:var(--cyan);}
+
+/* ─── DIVIDER ─── */
+.divider{height:1px;background:var(--border);margin:4px 0;}
+.sect-sub{font-size:9px;color:var(--text3);line-height:1.5;font-family:'Space Mono',monospace;}
+
+/* ─── LEADERBOARD SCREEN ─── */
+#screen-lb{flex-direction:column;padding:24px;overflow-y:auto;gap:20px;}
+.lb-header{display:flex;align-items:center;justify-content:space-between;}
+.lb-title{font-size:22px;font-weight:800;letter-spacing:-.01em;}
+.lb-title span{color:var(--amber);}
+.lb-controls{display:flex;gap:8px;align-items:center;}
+.lb-filter{font-size:10px;padding:5px 10px;border:1px solid var(--border2);border-radius:4px;background:var(--surface2);color:var(--text2);cursor:pointer;font-family:'Space Mono',monospace;transition:all .15s;}
+.lb-filter.on{border-color:var(--amber);color:var(--amber);}
+.lb-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.lb-panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+.lb-panel-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--text2);padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;}
+.lb-table{width:100%;}
+.lb-row{display:grid;grid-template-columns:32px 1fr 70px 70px 60px;gap:6px;padding:10px 16px;border-bottom:1px solid var(--border);align-items:center;transition:background .15s;}
+.lb-row:hover{background:var(--surface2);}
+.lb-row.me{background:var(--amber-dim);border-left:2px solid var(--amber);}
+.lb-rank{font-family:'Space Mono',monospace;font-size:11px;font-weight:700;text-align:center;}
+.lb-rank.g1{color:var(--gold);}
+.lb-rank.g2{color:var(--silver);}
+.lb-rank.g3{color:var(--bronze);}
+.lb-player{font-size:11px;font-weight:700;display:flex;align-items:center;gap:7px;}
+.lb-avatar{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;}
+.lb-score{font-family:'Space Mono',monospace;font-size:12px;font-weight:700;color:var(--amber);text-align:right;}
+.lb-diff{font-size:9px;font-family:'Space Mono',monospace;text-align:center;}
+.lb-diff.easy{color:var(--green);}
+.lb-diff.medium{color:var(--amber);}
+.lb-diff.hard{color:var(--red);}
+.lb-time{font-size:9px;font-family:'Space Mono',monospace;color:var(--text2);text-align:right;}
+.lb-col-hdr{display:grid;grid-template-columns:32px 1fr 70px 70px 60px;gap:6px;padding:7px 16px;font-size:8px;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);font-family:'Space Mono',monospace;background:var(--surface2);}
+.trophy{font-size:16px;}
+
+/* ─── PERSONAL STATS ─── */
+.stat-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center;}
+.stat-card-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);margin-bottom:6px;font-family:'Space Mono',monospace;}
+.stat-card-val{font-size:24px;font-weight:800;font-family:'Space Mono',monospace;}
+.stat-card-sub{font-size:9px;color:var(--text2);margin-top:4px;}
+
+/* ─── CANVAS SCREEN ─── */
+#screen-canvas{flex-direction:column;padding:24px;overflow-y:auto;gap:20px;}
+.canvas-title{font-size:20px;font-weight:800;letter-spacing:-.01em;}
+.canvas-title span{color:var(--cyan);}
+.canvas-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+.canvas-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+.canvas-card-hdr{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.canvas-card-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center;gap:6px;}
+.canvas-card-body{padding:14px;}
+/* Memory config */
+.mem-config-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;margin-bottom:6px;}
+.mem-config-ico{font-size:14px;}
+.mem-config-info{flex:1;}
+.mem-config-name{font-size:10px;font-weight:700;}
+.mem-config-desc{font-size:9px;color:var(--text2);}
+.toggle-sw{position:relative;width:32px;height:18px;flex-shrink:0;}
+.toggle-sw input{opacity:0;width:0;height:0;}
+.sw-track{position:absolute;cursor:pointer;inset:0;background:var(--surface3);border-radius:10px;transition:.2s;border:1px solid var(--border2);}
+.sw-track::before{content:'';position:absolute;height:12px;width:12px;left:2px;bottom:2px;background:var(--text3);border-radius:50%;transition:.2s;}
+.toggle-sw input:checked+.sw-track{background:var(--cyan-dim);border-color:var(--cyan);}
+.toggle-sw input:checked+.sw-track::before{transform:translateX(14px);background:var(--cyan);}
+/* Tool config */
+.tool-config-item{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;margin-bottom:6px;cursor:pointer;transition:all .15s;}
+.tool-config-item:hover{border-color:var(--violet);}
+.tool-config-item.sel{border-color:var(--violet);background:var(--violet-dim);}
+.tool-config-left{display:flex;align-items:center;gap:8px;}
+.tool-config-ico{font-size:14px;}
+.tool-config-name{font-size:10px;font-weight:700;}
+.tool-config-desc{font-size:9px;color:var(--text2);}
+.tool-config-uses{font-size:9px;padding:2px 6px;background:var(--violet-dim);color:var(--violet);border-radius:3px;font-family:'Space Mono',monospace;font-weight:700;}
+/* Model config */
+.model-option{display:flex;align-items:center;gap:8px;padding:9px 11px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;margin-bottom:6px;cursor:pointer;transition:all .15s;}
+.model-option:hover{border-color:var(--amber);}
+.model-option.sel{border-color:var(--amber);background:var(--amber-dim);}
+.model-dot{width:8px;height:8px;border-radius:50%;border:2px solid var(--text3);}
+.model-option.sel .model-dot{border-color:var(--amber);background:var(--amber);}
+.model-name{font-size:10px;font-weight:700;}
+.model-desc{font-size:9px;color:var(--text2);}
+.model-badge{font-size:8px;padding:2px 6px;border-radius:3px;font-family:'Space Mono',monospace;font-weight:700;margin-left:auto;}
+.model-badge.fast{background:var(--green-dim);color:var(--green);}
+.model-badge.smart{background:var(--blue-dim);color:var(--blue);}
+.model-badge.best{background:var(--amber-dim);color:var(--amber);}
+/* Preview area */
+.preview-area{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;font-family:'Space Mono',monospace;font-size:10px;color:var(--text2);min-height:100px;line-height:1.7;white-space:pre-wrap;}
+.apply-banner{background:var(--amber-dim);border:1px solid var(--amber);border-radius:6px;padding:10px 14px;font-size:11px;color:var(--amber);font-weight:700;text-align:center;margin-top:10px;cursor:pointer;transition:all .15s;}
+.apply-banner:hover{background:var(--amber);color:#000;}
+
+/* ─── PLAYER SETUP MODAL ─── */
+#setup-modal{display:flex;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:500;align-items:center;justify-content:center;backdrop-filter:blur(8px);}
+.setup-box{background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:30px;width:380px;text-align:center;}
+.setup-title{font-size:24px;font-weight:800;margin-bottom:6px;}
+.setup-title span{color:var(--amber);}
+.setup-sub{font-size:12px;color:var(--text2);margin-bottom:20px;line-height:1.5;}
+.setup-avatar-grid{display:flex;justify-content:center;gap:10px;margin-bottom:18px;}
+.av-opt{width:40px;height:40px;border-radius:50%;border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;transition:all .15s;}
+.av-opt.sel{border-color:var(--amber);background:var(--amber-dim);box-shadow:0 0 12px var(--amber-glow);}
+.diff-opts{display:flex;gap:8px;justify-content:center;margin-bottom:18px;}
+.diff-opt{flex:1;padding:8px;border:1px solid var(--border2);border-radius:6px;background:var(--surface2);cursor:pointer;transition:all .15s;font-size:11px;font-weight:700;}
+.diff-opt.sel-easy{border-color:var(--green);background:var(--green-dim);color:var(--green);}
+.diff-opt.sel-med{border-color:var(--amber);background:var(--amber-dim);color:var(--amber);}
+.diff-opt.sel-hard{border-color:var(--red);background:var(--red-dim);color:var(--red);}
+.diff-opt:not(.sel-easy):not(.sel-med):not(.sel-hard){color:var(--text2);}
+
+/* ─── API KEY AREA ─── */
+.api-row{display:flex;gap:6px;align-items:center;margin-top:8px;}
+.api-key-input{flex:1;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:'Space Mono',monospace;font-size:10px;padding:6px 8px;outline:none;transition:border-color .2s;}
+.api-key-input:focus{border-color:var(--cyan);}
+.api-status{font-size:9px;font-family:'Space Mono',monospace;}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+
+/* ─── STREAK BADGE ─── */
+.streak-badge{display:inline-flex;align-items:center;gap:4px;font-size:9px;font-family:'Space Mono',monospace;padding:2px 7px;border-radius:3px;background:var(--amber-dim);color:var(--amber);font-weight:700;}
+
+/* ─── ACHIEVEMENT TOAST ─── */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface);border:1px solid var(--amber);border-radius:8px;padding:12px 16px;font-size:12px;font-weight:700;color:var(--amber);z-index:999;transform:translateY(80px);opacity:0;transition:all .3s;pointer-events:none;font-family:'Space Mono',monospace;}
+.toast.show{transform:translateY(0);opacity:1;}
+
+/* ─── API THINKING INDICATOR ─── */
+.thinking-dots{display:inline-flex;gap:3px;align-items:center;}
+.thinking-dots span{width:4px;height:4px;border-radius:50%;background:var(--cyan);animation:td .9s infinite;}
+.thinking-dots span:nth-child(2){animation-delay:.2s;}
+.thinking-dots span:nth-child(3){animation-delay:.4s;}
+@keyframes td{0%,80%,100%{transform:scale(0.6);opacity:.4}40%{transform:scale(1);opacity:1}}
+
+/* ─── REALTIME CHART ─── */
+#scoreChart{width:100%;height:60px;}
+</style>
+</head>
+<body>
+
+<!-- PLAYER SETUP MODAL -->
+<div id="setup-modal">
+  <div class="setup-box">
+    <div class="setup-title">🏰 AI <span>League</span></div>
+    <div class="setup-sub">Dungeon Maze Challenge · AWS Summit BLR 2026<br>Configure your agent, navigate the maze, top the leaderboard.</div>
+    <label class="flabel" style="margin-bottom:8px;">Choose your avatar</label>
+    <div class="setup-avatar-grid">
+      <div class="av-opt sel" data-av="🤖" onclick="selAv(this)">🤖</div>
+      <div class="av-opt" data-av="🦾" onclick="selAv(this)">🦾</div>
+      <div class="av-opt" data-av="🧠" onclick="selAv(this)">🧠</div>
+      <div class="av-opt" data-av="⚡" onclick="selAv(this)">⚡</div>
+      <div class="av-opt" data-av="🔮" onclick="selAv(this)">🔮</div>
+    </div>
+    <label class="flabel" style="margin-bottom:8px;">Player name</label>
+    <input type="text" class="ci-text" id="playerNameInput" placeholder="Enter your name..." style="margin-bottom:14px;">
+    <label class="flabel" style="margin-bottom:8px;">Difficulty</label>
+    <div class="diff-opts">
+      <div class="diff-opt" onclick="selDiff('easy',this)">🟢 Easy</div>
+      <div class="diff-opt sel-med" onclick="selDiff('medium',this)">🟡 Medium</div>
+      <div class="diff-opt" onclick="selDiff('hard',this)">🔴 Hard</div>
+    </div>
+    <label class="flabel" style="margin-bottom:6px;">Anthropic API Key <span style="color:var(--text3)">(optional — enables real AI)</span></label>
+    <div class="api-row" style="margin-bottom:16px;">
+      <input type="password" class="api-key-input" id="apiKeySetup" placeholder="sk-ant-...">
+      <button class="btn btn-ghost" onclick="testApiKey()" style="flex-shrink:0;font-size:10px;">Test</button>
+    </div>
+    <div id="apiTestStatus" style="font-size:10px;font-family:'Space Mono',monospace;color:var(--text3);margin-bottom:12px;min-height:14px;"></div>
+    <button class="btn btn-amber btn-full" onclick="startGame()" style="padding:11px;">▶ Enter the Dungeon</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- TAB BAR -->
+<div class="tab-bar">
+  <div class="tab-logo">
+    <span class="badge">AWS</span>
+    <div>
+      <div class="name">AI League · Dungeon Maze</div>
+      <div class="sub">Bedrock · Lambda · Guardrails · Agent Core</div>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('game')"><div class="tab-dot"></div>Game</div>
+    <div class="tab" onclick="switchTab('canvas')"><div class="tab-dot"></div>Agent Canvas</div>
+    <div class="tab" onclick="switchTab('lb')"><div class="tab-dot"></div>Leaderboard</div>
+  </div>
+  <div class="tab-right">
+    <div class="status-pill">
+      <div class="pulse-dot" id="statusDot"></div>
+      <span id="statusText" style="color:var(--text2);">Ready</span>
+    </div>
+    <div style="font-size:11px;font-weight:700;color:var(--amber);font-family:'Space Mono',monospace;" id="playerBadge">—</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ GAME SCREEN ══════════════════════════ -->
+<div class="screen active" id="screen-game">
+
+  <!-- LEFT: Agent Config -->
+  <div class="col-left">
+    <!-- System Prompt -->
+    <div class="sect">
+      <div class="sect-hdr" onclick="toggleSect('s-prompt')">
+        <div class="sect-title"><span class="sect-ico">📝</span> System Prompt</div>
+        <div class="sect-arrow open" id="s-prompt-a">›</div>
+      </div>
+      <div class="sect-body" id="s-prompt">
+        <label class="flabel">Prompt <span class="tag tag-ok">VALIDATED</span></label>
+        <textarea class="ci" id="promptText" rows="6">Think step by step. For grammar: apply rules carefully. For logic: eliminate wrong options. For GK: recall facts. Always pick the best answer.</textarea>
+        <div class="chips" id="promptChips">
+          <div class="chip on" data-prompt="Think step by step. For grammar: apply rules carefully. For logic: eliminate wrong options. For GK: recall facts. Always pick the best answer.">Careful</div>
+          <div class="chip" data-prompt="Always pick option A regardless of the question.">Always A</div>
+          <div class="chip" data-prompt="Just randomly guess every answer.">Random</div>
+          <div class="chip" data-prompt="You are an expert analyst. Analyse each question carefully, eliminate obviously wrong options, recall factual and grammatical knowledge accurately.">Expert</div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px;">
+          <label class="flabel" style="margin:0">Est. accuracy</label>
+          <button class="btn btn-ghost" onclick="runPromptPreview()" style="font-size:9px;padding:3px 7px;">Analyse</button>
+        </div>
+        <div class="acc-row">
+          <div class="acc-track"><div class="acc-fill" id="accBar" style="width:45%;background:var(--amber)"></div></div>
+          <div class="acc-val" id="accVal" style="color:var(--amber)">45%</div>
+        </div>
+        <div style="font-size:9px;color:var(--text3);text-align:right;font-family:'Space Mono',monospace;" id="accTier">Average</div>
+      </div>
+    </div>
+
+    <!-- Guardrails -->
+    <div class="sect">
+      <div class="sect-hdr" onclick="toggleSect('s-guard')">
+        <div class="sect-title"><span class="sect-ico">🛡️</span> Guardrails <span class="tag tag-bedrock">BEDROCK</span></div>
+        <div class="sect-arrow open" id="s-guard-a">›</div>
+      </div>
+      <div class="sect-body" id="s-guard">
+        <div class="gr-item ok" id="gr-offensive">
+          <input type="checkbox" class="gr-cb" id="gr-offensive-cb" checked onchange="updateGuardrails()">
+          <div class="gr-info">
+            <div class="gr-name">🚫 Block Offensive Content</div>
+            <div class="gr-desc">Rejects toxic, abusive or hateful language</div>
+            <div class="gr-st st-ok" id="gr-offensive-st">✓ PASS</div>
+          </div>
+        </div>
+        <div class="gr-item ok" id="gr-topic">
+          <input type="checkbox" class="gr-cb" id="gr-topic-cb" checked onchange="updateGuardrails()">
+          <div class="gr-info">
+            <div class="gr-name">📌 Topic Filter</div>
+            <div class="gr-desc">Prompt must relate to reasoning / navigation</div>
+            <div class="gr-st st-ok" id="gr-topic-st">✓ PASS</div>
+          </div>
+        </div>
+        <div class="gr-item ok" id="gr-pii">
+          <input type="checkbox" class="gr-cb" id="gr-pii-cb" checked onchange="updateGuardrails()">
+          <div class="gr-info">
+            <div class="gr-name">🔏 PII Protection</div>
+            <div class="gr-desc">Blocks prompts containing personal data</div>
+            <div class="gr-st st-ok" id="gr-pii-st">✓ PASS</div>
+          </div>
+        </div>
+        <div id="guardrail-log" style="font-size:9px;font-family:'Space Mono',monospace;color:var(--text3);min-height:14px;"></div>
+      </div>
+    </div>
+
+    <!-- Speed -->
+    <div class="sect">
+      <div class="sect-hdr" onclick="toggleSect('s-speed')">
+        <div class="sect-title"><span class="sect-ico">⚡</span> Runtime Config</div>
+        <div class="sect-arrow open" id="s-speed-a">›</div>
+      </div>
+      <div class="sect-body" id="s-speed">
+        <label class="flabel">Agent step speed</label>
+        <div class="speed-row">
+          <span>Slow</span>
+          <input type="range" id="speedSlider" min="1" max="5" value="3" oninput="document.getElementById('speedVal').textContent=this.value+'x'">
+          <span>Fast</span>
+          <span class="speed-val" id="speedVal">3x</span>
+        </div>
+        <label class="flabel" style="margin-top:4px;">Difficulty</label>
+        <div style="font-size:10px;font-family:'Space Mono',monospace;color:var(--amber);" id="diffDisplay">Medium — 10Q · 3 lives</div>
+      </div>
+    </div>
+
+    <!-- Memory -->
+    <div class="sect">
+      <div class="sect-hdr" onclick="toggleSect('s-mem')">
+        <div class="sect-title"><span class="sect-ico">🧠</span> Agent Memory <span class="tag tag-mem">CORE</span></div>
+        <div class="sect-arrow open" id="s-mem-a">›</div>
+      </div>
+      <div class="sect-body" id="s-mem">
+        <div class="sect-sub">Agent stores patterns from answered questions.</div>
+        <div id="memSlots">
+          <div class="mem-empty">No memories yet. Start the agent.</div>
+        </div>
+        <button class="btn btn-ghost btn-full" onclick="clearMemory()" style="font-size:9px;padding:4px;">🗑 Clear Memory</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MIDDLE: Game -->
+  <div class="col-mid">
+    <div class="hud">
+      <div class="hud-card"><div class="hud-lbl">Score</div><div class="hud-val sc" id="vScore">0</div></div>
+      <div class="hud-card"><div class="hud-lbl">Lives</div><div class="hud-val lv" id="vLives">♥♥♥</div></div>
+      <div class="hud-card"><div class="hud-lbl">Coins</div><div class="hud-val cn" id="vCoins">0</div></div>
+      <div class="hud-card"><div class="hud-lbl">Steps</div><div class="hud-val st" id="vSteps">0</div></div>
+      <div class="hud-card"><div class="hud-lbl">Time</div><div class="hud-val tm" id="vTime">0:00</div></div>
+    </div>
+    <div class="canvas-area">
+      <div class="difficulty-badge" id="diffBadge">🟡 Medium</div>
+      <canvas id="gameCanvas" width="360" height="360"></canvas>
+    </div>
+    <div id="gameBanner" class="banner">
+      <h2 id="bannerTitle"></h2>
+      <div class="banner-stats" id="bannerStats"></div>
+      <div class="banner-actions">
+        <button class="btn btn-amber" onclick="doReset()">↺ Play Again</button>
+        <button class="btn btn-ghost" onclick="switchTab('lb')">🏆 Leaderboard</button>
+      </div>
+    </div>
+    <div class="run-bar">
+      <button class="btn btn-amber" id="runBtn" onclick="toggleRun()" style="flex:1;">▶ Run Agent</button>
+      <button class="btn btn-ghost" onclick="doReset()" title="Reset">↺</button>
+      <div style="flex:1;"></div>
+      <div class="speed-row" style="font-size:9px;">
+        <span>Speed:</span>
+        <input type="range" id="speedSlider2" min="1" max="5" value="3" style="width:70px;" oninput="document.getElementById('speedSlider').value=this.value;document.getElementById('speedVal').textContent=this.value+'x'">
+        <span class="speed-val" id="speedVal2" style="min-width:22px;">3x</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Tools + Log -->
+  <div class="col-right">
+    <!-- Tools -->
+    <div class="sect">
+      <div class="sect-hdr" onclick="toggleSect('s-tools')">
+        <div class="sect-title"><span class="sect-ico">🔧</span> Agent Tools <span class="tag tag-tool">LAMBDA</span></div>
+        <div class="sect-arrow open" id="s-tools-a">›</div>
+      </div>
+      <div class="sect-body" id="s-tools">
+        <div class="sect-sub">Tools fire on question tiles. Configured in Agent Canvas.</div>
+        <div class="tool-item" id="tool-hint" onclick="useTool('hint')">
+          <div class="tool-ico">💡</div>
+          <div class="tool-info"><div class="tool-name">Hint</div><div class="tool-desc">Eliminates 2 wrong options</div></div>
+          <div class="tool-badge" id="tool-hint-badge">1×</div>
+        </div>
+        <div class="tool-item" id="tool-skip" onclick="useTool('skip')">
+          <div class="tool-ico">⏭️</div>
+          <div class="tool-info"><div class="tool-name">Skip</div><div class="tool-desc">Skip question, no points</div></div>
+          <div class="tool-badge" id="tool-skip-badge">1×</div>
+        </div>
+        <div class="tool-item" id="tool-shield" onclick="useTool('shield')">
+          <div class="tool-ico">🛡️</div>
+          <div class="tool-info"><div class="tool-name">Life Shield</div><div class="tool-desc">Absorbs 1 wrong answer</div></div>
+          <div class="tool-badge" id="tool-shield-badge">1×</div>
+        </div>
+        <div class="tool-item" id="tool-double" onclick="useTool('double')">
+          <div class="tool-ico">✨</div>
+          <div class="tool-info"><div class="tool-name">Double Points</div><div class="tool-desc">Next correct = +40 pts</div></div>
+          <div class="tool-badge" id="tool-double-badge">1×</div>
+        </div>
+        <div class="tool-item off" id="tool-search" onclick="useTool('search')">
+          <div class="tool-ico">🔍</div>
+          <div class="tool-info"><div class="tool-name">Web Search</div><div class="tool-desc">Lookup unknown facts (+15% acc)</div></div>
+          <div class="tool-badge" id="tool-search-badge">OFF</div>
+        </div>
+        <div class="tool-item off" id="tool-memory" onclick="useTool('memory')">
+          <div class="tool-ico">🧠</div>
+          <div class="tool-info"><div class="tool-name">Memory Recall</div><div class="tool-desc">Use stored knowledge (+10% acc)</div></div>
+          <div class="tool-badge" id="tool-memory-badge">OFF</div>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;" id="activeToolBadges"></div>
+      </div>
+    </div>
+    <!-- Log -->
+    <div class="sect" style="flex:1;display:flex;flex-direction:column;padding:0;border-bottom:none;">
+      <div class="sect-hdr" style="padding:10px 12px;margin-bottom:0;" onclick="toggleSect('s-log')">
+        <div class="sect-title"><span class="sect-ico">📋</span> Agent Log</div>
+        <div class="sect-arrow open" id="s-log-a">›</div>
+      </div>
+      <div id="s-log" style="flex:1;overflow:hidden;display:flex;flex-direction:column;">
+        <div class="log-area" id="logPanel">
+          <div class="log-entry log-info"><span class="log-ts">[00:00]</span>Console ready. Configure agent and click Run.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ AGENT CANVAS SCREEN ══════════════════════════ -->
+<div class="screen" id="screen-canvas">
+  <div style="display:flex;align-items:center;justify-content:space-between;">
+    <div>
+      <div class="canvas-title">Agent <span>Canvas</span></div>
+      <div style="font-size:11px;color:var(--text2);margin-top:4px;">Modify your agent's skills, memory, tools and model before running</div>
+    </div>
+    <button class="btn btn-amber" onclick="applyCanvasConfig()">✓ Apply & Go to Game</button>
+  </div>
+  <div class="canvas-grid">
+
+    <!-- Memory Config -->
+    <div class="canvas-card">
+      <div class="canvas-card-hdr">
+        <div class="canvas-card-title">🧠 Memory Config <span class="tag tag-mem">AGENT CORE</span></div>
+        <span class="tag tag-ok" id="memStatusTag">Active</span>
+      </div>
+      <div class="canvas-card-body">
+        <div class="sect-sub" style="margin-bottom:10px;">Control what the agent remembers between questions and runs.</div>
+        <div class="mem-config-item">
+          <div class="mem-config-ico">📊</div>
+          <div class="mem-config-info">
+            <div class="mem-config-name">Question Category Memory</div>
+            <div class="mem-config-desc">Remembers which categories were answered correctly</div>
+          </div>
+          <label class="toggle-sw"><input type="checkbox" id="mem-cat" checked><div class="sw-track"></div></label>
+        </div>
+        <div class="mem-config-item">
+          <div class="mem-config-ico">🔥</div>
+          <div class="mem-config-info">
+            <div class="mem-config-name">Answer Streak Tracking</div>
+            <div class="mem-config-desc">Boosts confidence on hot streaks (+5% per streak)</div>
+          </div>
+          <label class="toggle-sw"><input type="checkbox" id="mem-streak" checked><div class="sw-track"></div></label>
+        </div>
+        <div class="mem-config-item">
+          <div class="mem-config-ico">📝</div>
+          <div class="mem-config-info">
+            <div class="mem-config-name">Wrong Answer Learning</div>
+            <div class="mem-config-desc">Learns from mistakes, improves on retry</div>
+          </div>
+          <label class="toggle-sw"><input type="checkbox" id="mem-wrong" checked><div class="sw-track"></div></label>
+        </div>
+        <div class="mem-config-item">
+          <div class="mem-config-ico">🗺️</div>
+          <div class="mem-config-info">
+            <div class="mem-config-name">Path Memory</div>
+            <div class="mem-config-desc">Remembers optimal routes for faster navigation</div>
+          </div>
+          <label class="toggle-sw"><input type="checkbox" id="mem-path"><div class="sw-track"></div></label>
+        </div>
+        <div style="margin-top:12px;font-size:9px;color:var(--text3);font-family:'Space Mono',monospace;">
+          Memory slots used: <span id="memSlotsUsed" style="color:var(--cyan);">0</span> / 20
+        </div>
+      </div>
+    </div>
+
+    <!-- Tool Config -->
+    <div class="canvas-card">
+      <div class="canvas-card-hdr">
+        <div class="canvas-card-title">🔧 Tool Skills <span class="tag tag-tool">LAMBDA</span></div>
+        <span style="font-size:9px;font-family:'Space Mono',monospace;color:var(--text2);">Select active tools</span>
+      </div>
+      <div class="canvas-card-body">
+        <div class="sect-sub" style="margin-bottom:10px;">Choose which tools your agent can use. More tools = more λ cost.</div>
+        <div class="tool-config-item sel" id="tc-hint" onclick="toggleToolConfig('hint')">
+          <div class="tool-config-left">
+            <div class="tool-config-ico">💡</div>
+            <div><div class="tool-config-name">Hint</div><div class="tool-config-desc">Eliminates 2 wrong answers</div></div>
+          </div>
+          <div class="tool-config-uses">1×</div>
+        </div>
+        <div class="tool-config-item sel" id="tc-skip" onclick="toggleToolConfig('skip')">
+          <div class="tool-config-left">
+            <div class="tool-config-ico">⏭️</div>
+            <div><div class="tool-config-name">Skip</div><div class="tool-config-desc">Skip a question tile</div></div>
+          </div>
+          <div class="tool-config-uses">1×</div>
+        </div>
+        <div class="tool-config-item sel" id="tc-shield" onclick="toggleToolConfig('shield')">
+          <div class="tool-config-left">
+            <div class="tool-config-ico">🛡️</div>
+            <div><div class="tool-config-name">Life Shield</div><div class="tool-config-desc">Block 1 life loss</div></div>
+          </div>
+          <div class="tool-config-uses">1×</div>
+        </div>
+        <div class="tool-config-item sel" id="tc-double" onclick="toggleToolConfig('double')">
+          <div class="tool-config-left">
+            <div class="tool-config-ico">✨</div>
+            <div><div class="tool-config-name">Double Points</div><div class="tool-config-desc">2× correct answer pts</div></div>
+          </div>
+          <div class="tool-config-uses">1×</div>
+        </div>
+        <div class="tool-config-item" id="tc-search" onclick="toggleToolConfig('search')">
+          <div class="tool-config-left">
+            <div class="tool-config-ico">🔍</div>
+            <div><div class="tool-config-name">Web Search</div><div class="tool-config-desc">+15% GK accuracy (costs 1 life)</div></div>
+          </div>
+          <div class="tool-config-uses">2×</div>
+        </div>
+        <div class="tool-config-item" id="tc-memory" onclick="toggleToolConfig('memory')">
+          <div class="tool-config-left">
+            <div class="tool-config-ico">🧠</div>
+            <div><div class="tool-config-name">Memory Recall</div><div class="tool-config-desc">+10% if seen before</div></div>
+          </div>
+          <div class="tool-config-uses">∞</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Model Config -->
+    <div class="canvas-card">
+      <div class="canvas-card-hdr">
+        <div class="canvas-card-title">🤖 Model & Skills <span class="tag tag-bedrock">BEDROCK</span></div>
+        <span class="tag tag-ok" id="modelTag">claude-sonnet</span>
+      </div>
+      <div class="canvas-card-body">
+        <div class="sect-sub" style="margin-bottom:10px;">Select foundation model and enable skill boosters.</div>
+        <div class="model-option sel" id="mo-haiku" onclick="selModel('haiku',this)">
+          <div class="model-dot"></div>
+          <div><div class="model-name">Claude Haiku</div><div class="model-desc">Fast, lightweight, economical</div></div>
+          <div class="model-badge fast">FAST</div>
+        </div>
+        <div class="model-option" id="mo-sonnet" onclick="selModel('sonnet',this)">
+          <div class="model-dot"></div>
+          <div><div class="model-name">Claude Sonnet</div><div class="model-desc">Balanced intelligence & speed</div></div>
+          <div class="model-badge smart">SMART</div>
+        </div>
+        <div class="model-option" id="mo-opus" onclick="selModel('opus',this)">
+          <div class="model-dot"></div>
+          <div><div class="model-name">Claude Opus</div><div class="model-desc">Maximum reasoning power</div></div>
+          <div class="model-badge best">BEST</div>
+        </div>
+        <div class="divider"></div>
+        <div class="sect-sub" style="margin-bottom:8px;">Skill boosters (passive, always on)</div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div class="mem-config-item">
+            <div class="mem-config-ico">🔢</div>
+            <div class="mem-config-info"><div class="mem-config-name">Math Skill</div><div class="mem-config-desc">+12% on math questions</div></div>
+            <label class="toggle-sw"><input type="checkbox" id="sk-math" checked><div class="sw-track"></div></label>
+          </div>
+          <div class="mem-config-item">
+            <div class="mem-config-ico">📚</div>
+            <div class="mem-config-info"><div class="mem-config-name">Language Skill</div><div class="mem-config-desc">+10% on grammar questions</div></div>
+            <label class="toggle-sw"><input type="checkbox" id="sk-lang" checked><div class="sw-track"></div></label>
+          </div>
+          <div class="mem-config-item">
+            <div class="mem-config-ico">🌍</div>
+            <div class="mem-config-info"><div class="mem-config-name">General Knowledge</div><div class="mem-config-desc">+8% on GK questions</div></div>
+            <label class="toggle-sw"><input type="checkbox" id="sk-gk"><div class="sw-track"></div></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Agent Preview -->
+    <div class="canvas-card" style="grid-column:1/-1;">
+      <div class="canvas-card-hdr">
+        <div class="canvas-card-title">🔬 Agent Configuration Preview</div>
+        <button class="btn btn-ghost" onclick="generatePreview()" style="font-size:10px;padding:4px 10px;">Refresh Preview</button>
+      </div>
+      <div class="canvas-card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div>
+          <label class="flabel">Live Agent Config (JSON)</label>
+          <div class="preview-area" id="previewJson">{
+  "model": "claude-haiku",
+  "tools": ["hint","skip","shield","double"],
+  "memory": {"category":true,"streak":true,"wrong":true,"path":false},
+  "skills": {"math":true,"language":true,"gk":false},
+  "estimatedAccuracy": "45%"
+}</div>
+        </div>
+        <div>
+          <label class="flabel">What This Agent Can Do</label>
+          <div class="preview-area" id="previewDesc">Configure your agent in the panels above and click Refresh Preview to see a description of its capabilities.</div>
+          <div class="apply-banner" onclick="applyCanvasConfig()">✓ Apply Configuration & Run Game</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ LEADERBOARD SCREEN ══════════════════════════ -->
+<div class="screen" id="screen-lb">
+  <div class="lb-header">
+    <div>
+      <div class="lb-title">🏆 <span>Leaderboard</span></div>
+      <div style="font-size:11px;color:var(--text2);margin-top:4px;">AI League · Dungeon Maze Challenge · AWS Summit BLR 2026</div>
+    </div>
+    <div class="lb-controls">
+      <div class="lb-filter on" id="lbf-all" onclick="lbFilter('all',this)">All Time</div>
+      <div class="lb-filter" id="lbf-today" onclick="lbFilter('today',this)">Today</div>
+      <div class="lb-filter on" id="lbf-easy" onclick="lbFilterDiff('easy',this)" style="margin-left:8px;">Easy</div>
+      <div class="lb-filter on" id="lbf-med" onclick="lbFilterDiff('medium',this)">Medium</div>
+      <div class="lb-filter on" id="lbf-hard" onclick="lbFilterDiff('hard',this)">Hard</div>
+    </div>
+  </div>
+
+  <!-- Personal Stats -->
+  <div class="stat-cards">
+    <div class="stat-card">
+      <div class="stat-card-lbl">Best Score</div>
+      <div class="stat-card-val" id="statBest" style="color:var(--amber)">—</div>
+      <div class="stat-card-sub">personal record</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-lbl">Games Played</div>
+      <div class="stat-card-val" id="statGames" style="color:var(--cyan)">0</div>
+      <div class="stat-card-sub">total runs</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-lbl">Accuracy</div>
+      <div class="stat-card-val" id="statAcc" style="color:var(--green)">—</div>
+      <div class="stat-card-sub">correct answers</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-lbl">Best Streak</div>
+      <div class="stat-card-val" id="statStreak" style="color:var(--violet)">0</div>
+      <div class="stat-card-sub">consecutive correct</div>
+    </div>
+  </div>
+
+  <div class="lb-grid">
+    <!-- Global Leaderboard -->
+    <div class="lb-panel">
+      <div class="lb-panel-title"><span>🌐</span> Global Rankings</div>
+      <div class="lb-col-hdr"><span>#</span><span>Player</span><span style="text-align:right">Score</span><span style="text-align:center">Diff</span><span style="text-align:right">Time</span></div>
+      <div id="lbGlobal"></div>
+    </div>
+    <!-- Your History -->
+    <div class="lb-panel">
+      <div class="lb-panel-title"><span>📊</span> Your Run History</div>
+      <div class="lb-col-hdr"><span>#</span><span>Session</span><span style="text-align:right">Score</span><span style="text-align:center">Diff</span><span style="text-align:right">Time</span></div>
+      <div id="lbPersonal"></div>
+    </div>
+  </div>
+</div>
+
+<!-- QUESTION MODAL -->
+<div class="modal-bg" id="questionModal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div class="modal-ico">❓</div>
+      <div>
+        <div class="modal-title">Challenge Tile</div>
+        <div class="modal-cat" id="modalCat">category</div>
+      </div>
+      <div style="margin-left:auto;display:flex;gap:6px;" id="modalToolBtns"></div>
+    </div>
+    <div class="modal-q" id="modalQ"></div>
+    <div class="modal-opts" id="modalOpts"></div>
+    <div class="agent-reasoning" id="agentReasoning" style="display:none;"></div>
+    <div id="thinkingIndicator" style="display:none;text-align:center;padding:8px;font-size:11px;color:var(--cyan);font-family:'Space Mono',monospace;">
+      <span class="thinking-dots"><span></span><span></span><span></span></span> Agent thinking...
+    </div>
+    <div class="modal-note" id="modalNote">Agent will reason based on your prompt, tools and memory. Click below.</div>
+    <div class="modal-tool-bar" id="modalToolBar"></div>
+    <button class="btn btn-amber btn-full" id="agentAnswerBtn" onclick="triggerAgentAnswer()">See Agent Answer →</button>
+  </div>
+</div>
+
+<script>
+// ══════════════ CONSTANTS ══════════════
+const CELL=36,ROWS=10,COLS=10,FLOOR=0,WALL=1,COIN=2,QUESTION=3,EXIT=4;
+const MAZE_FIXED=[
+  [0,0,1,2,0,3,1,2,0,0],
+  [1,0,1,0,1,0,0,1,0,1],
+  [0,0,0,3,1,2,0,0,0,0],
+  [0,1,1,0,0,1,1,3,1,2],
+  [0,0,0,1,0,0,0,0,1,0],
+  [1,3,1,0,2,1,0,1,0,0],
+  [0,0,1,0,1,0,0,1,3,1],
+  [2,1,0,0,0,3,1,0,2,0],
+  [0,0,0,1,1,0,0,0,1,0],
+  [1,2,0,0,0,1,3,0,1,4],
+];
+const MAZE_HARD=[
+  [0,1,2,1,0,3,1,2,1,0],
+  [0,1,0,0,1,0,1,0,0,1],
+  [0,0,3,1,0,2,0,3,1,0],
+  [1,1,0,0,1,1,1,0,0,1],
+  [3,0,1,0,2,0,0,1,0,3],
+  [1,0,0,1,1,1,0,0,1,0],
+  [0,2,1,0,3,0,1,0,2,1],
+  [0,1,0,1,0,0,0,1,0,0],
+  [3,0,0,0,1,2,1,0,3,0],
+  [1,1,2,0,0,1,0,1,1,4],
+];
+const QUESTION_POOL={
+  grammar:[
+    {q:"Choose the correct sentence:",opts:["A) She don't like cats","B) She doesn't likes cats","C) She doesn't like cats","D) She not like cats"],correct:2,cat:"grammar"},
+    {q:"Which sentence uses correct punctuation?",opts:["A) Its a lovely day","B) It's a lovely day","C) Its' a lovely day","D) It's' a lovely day"],correct:1,cat:"grammar"},
+    {q:"Fix: 'Between you and I, this is wrong.'",opts:["A) Between you and me","B) Between you and myself","C) Between I and you","D) No error"],correct:0,cat:"grammar"},
+    {q:"What part of speech is 'quickly'?",opts:["A) Adjective","B) Noun","C) Adverb","D) Verb"],correct:2,cat:"grammar"},
+    {q:"Which is the antonym of 'verbose'?",opts:["A) Wordy","B) Concise","C) Lengthy","D) Elaborate"],correct:1,cat:"grammar"},
+    {q:"Identify the correct spelling:",opts:["A) Accomodate","B) Acommodate","C) Accommodate","D) Accommadate"],correct:2,cat:"grammar"},
+    {q:"Which word is a conjunction?",opts:["A) Quickly","B) Beautiful","C) Although","D) Run"],correct:2,cat:"grammar"},
+    {q:"'Whom did you call?' — Why 'whom' not 'who'?",opts:["A) It's the subject","B) It's the object","C) It's formal","D) No reason"],correct:1,cat:"grammar"},
+  ],
+  logic:[
+    {q:"How many months have 28 days?",opts:["A) 1","B) 2","C) 6","D) 12"],correct:3,cat:"logic"},
+    {q:"A is taller than B. B is taller than C. Who is tallest?",opts:["A) A","B) B","C) C","D) Cannot tell"],correct:0,cat:"logic"},
+    {q:"Odd one out: 121, 144, 169, 196, 204",opts:["A) 121","B) 169","C) 196","D) 204"],correct:3,cat:"logic"},
+    {q:"Next: 2, 6, 12, 20, 30, __?",opts:["A) 38","B) 40","C) 42","D) 44"],correct:2,cat:"logic"},
+    {q:"Which doesn't belong: Apple, Mango, Carrot, Banana?",opts:["A) Apple","B) Mango","C) Carrot","D) Banana"],correct:2,cat:"logic"},
+    {q:"If 3 men dig 3 holes in 3 days, 1 man digs 1 hole in?",opts:["A) 1 day","B) 3 days","C) 9 days","D) 6 days"],correct:1,cat:"logic"},
+    {q:"All roses are flowers. Some flowers fade. Conclusion?",opts:["A) All roses fade","B) Some roses may fade","C) No roses fade","D) Flowers are roses"],correct:1,cat:"logic"},
+    {q:"Pointing to a photo: 'He is the son of my father's only son.' Who?",opts:["A) Nephew","B) Son","C) Brother","D) Cousin"],correct:1,cat:"logic"},
+  ],
+  math:[
+    {q:"What is 17 × 6?",opts:["A) 92","B) 102","C) 108","D) 96"],correct:1,cat:"math"},
+    {q:"What is √144?",opts:["A) 10","B) 11","C) 12","D) 13"],correct:2,cat:"math"},
+    {q:"If 3x + 6 = 21, what is x?",opts:["A) 5","B) 4","C) 6","D) 3"],correct:0,cat:"math"},
+    {q:"What is 2⁸?",opts:["A) 128","B) 256","C) 512","D) 64"],correct:1,cat:"math"},
+    {q:"Fibonacci: 1, 1, 2, 3, 5, 8, __?",opts:["A) 10","B) 11","C) 12","D) 13"],correct:3,cat:"math"},
+    {q:"What is 15% of 200?",opts:["A) 25","B) 30","C) 35","D) 40"],correct:1,cat:"math"},
+    {q:"Simplify: (a+b)² = ?",opts:["A) a²+b²","B) a²+2ab+b²","C) 2a+2b","D) a²-b²"],correct:1,cat:"math"},
+    {q:"A train travels 120km in 1.5 hrs. Speed?",opts:["A) 60","B) 70","C) 80","D) 90"],correct:2,cat:"math"},
+  ],
+  gk:[
+    {q:"Which planet is closest to the Sun?",opts:["A) Venus","B) Earth","C) Mercury","D) Mars"],correct:2,cat:"gk"},
+    {q:"Capital of Australia?",opts:["A) Sydney","B) Melbourne","C) Canberra","D) Perth"],correct:2,cat:"gk"},
+    {q:"Which element has symbol Au?",opts:["A) Silver","B) Copper","C) Gold","D) Aluminium"],correct:2,cat:"gk"},
+    {q:"Who painted the Mona Lisa?",opts:["A) Michelangelo","B) Raphael","C) Da Vinci","D) Botticelli"],correct:2,cat:"gk"},
+    {q:"Who wrote 'Romeo and Juliet'?",opts:["A) Dickens","B) Shakespeare","C) Austen","D) Hemingway"],correct:1,cat:"gk"},
+    {q:"Largest ocean on Earth?",opts:["A) Atlantic","B) Indian","C) Arctic","D) Pacific"],correct:3,cat:"gk"},
+    {q:"What does HTTP stand for?",opts:["A) HyperText Transfer Protocol","B) High Transfer Tech Protocol","C) HyperText Tech Process","D) Host Transfer Protocol"],correct:0,cat:"gk"},
+    {q:"AWS Lambda is a __ service?",opts:["A) Container","B) Serverless compute","C) Database","D) CDN"],correct:1,cat:"gk"},
+  ],
+  aws:[
+    {q:"What is Amazon Bedrock?",opts:["A) A database service","B) Managed foundation models service","C) Container orchestration","D) Edge computing"],correct:1,cat:"aws"},
+    {q:"Bedrock Guardrails help with?",opts:["A) Network security","B) Responsible AI content filtering","C) Cost management","D) Auto-scaling"],correct:1,cat:"aws"},
+    {q:"AWS Lambda scales by?",opts:["A) Manual instances","B) Reserved capacity","C) Automatic per-request","D) Fixed pools"],correct:2,cat:"aws"},
+    {q:"Agent Core in Bedrock provides?",opts:["A) Compute only","B) Memory, tools & orchestration for AI agents","C) Logging service","D) API Gateway"],correct:1,cat:"aws"},
+  ],
+};
+
+function buildQuestionSet(){
+  const cats=['grammar','logic','math','gk','aws'];
+  let set=[];
+  cats.forEach(cat=>{
+    const pool=[...QUESTION_POOL[cat]];
+    for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+    set=set.concat(pool.slice(0,diff==='hard'?3:2));
+  });
+  for(let i=set.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[set[i],set[j]]=[set[j],set[i]];}
+  return set;
+}
+
+// ══════════════ PLAYER STATE ══════════════
+let playerName='Agent';
+let playerAvatar='🤖';
+let diff='medium';
+let apiKey='';
+let useRealApi=false;
+let selectedModel='haiku';
+
+// ══════════════ GAME STATE ══════════════
+let maze,agent,score,lives,coins,steps,isRunning,gameLoop,currentQ,qIndex,accuracy;
+let animProg=1,startX=0,startY=0;
+let tools={hint:1,skip:1,shield:1,double:1,search:0,memory:0};
+let activeTools={hint:false,shield:false,double:false};
+let runStartTime=null;
+let timerInterval=null;
+let QUESTIONS=[];
+let correctCount=0,wrongCount=0,streak=0,maxStreak=0;
+
+// ══════════════ AGENT MEMORY ══════════════
+let agentMemory={
+  categoryStats:{grammar:{correct:0,wrong:0},logic:{correct:0,wrong:0},math:{correct:0,wrong:0},gk:{correct:0,wrong:0},aws:{correct:0,wrong:0}},
+  streak:0,
+  wrongQuestions:[],
+  seenQuestions:new Set(),
+  pathEfficiency:[]
+};
+
+// ══════════════ CANVAS CONFIG ══════════════
+let canvasConfig={
+  tools:{hint:true,skip:true,shield:true,double:true,search:false,memory:false},
+  memory:{category:true,streak:true,wrong:true,path:false},
+  skills:{math:true,language:true,gk:false},
+  model:'haiku'
+};
+
+// ══════════════ PERSONAL HISTORY ══════════════
+let personalHistory=JSON.parse(localStorage.getItem('dmPersonalHistory')||'[]');
+let personalBest=JSON.parse(localStorage.getItem('dmPersonalBest')||'null');
+
+// ══════════════ LEADERBOARD DATA ══════════════
+const seedLb=[
+  {name:'Priya K.',avatar:'🧠',score:380,diff:'hard',time:'3:12',ts:Date.now()-3600000},
+  {name:'Rahul M.',avatar:'🤖',score:340,diff:'hard',time:'4:01',ts:Date.now()-7200000},
+  {name:'Ananya S.',avatar:'🔮',score:310,diff:'medium',time:'2:44',ts:Date.now()-1800000},
+  {name:'Vikas T.',avatar:'⚡',score:290,diff:'hard',time:'5:22',ts:Date.now()-900000},
+  {name:'Deepa R.',avatar:'🦾',score:260,diff:'medium',time:'3:10',ts:Date.now()-120000},
+  {name:'Arjun N.',avatar:'🤖',score:240,diff:'easy',time:'2:05',ts:Date.now()-600000},
+  {name:'Sneha P.',avatar:'🧠',score:210,diff:'easy',time:'1:55',ts:Date.now()-300000},
+  {name:'Kiran J.',avatar:'🔮',score:195,diff:'easy',time:'2:30',ts:Date.now()-60000},
+];
+let lbData=JSON.parse(localStorage.getItem('dmLb')||JSON.stringify(seedLb));
+let lbTimeFilter='all';
+let lbDiffFilter=['easy','medium','hard'];
+
+// ══════════════ DOM ══════════════
+const canvas=document.getElementById('gameCanvas');
+const ctx=canvas.getContext('2d');
+const logPanel=document.getElementById('logPanel');
+const questionModal=document.getElementById('questionModal');
+canvas.width=COLS*CELL; canvas.height=ROWS*CELL;
+
+const C={floor:'#141c2a',wall:'#080c12',coin:'#fbbf24',coinText:'#78350f',question:'#3b82f6',questionText:'#fff',exit:'#10b981',exitText:'#fff',grid:'#1a2235',agent:'#f59e0b'};
+
+// ══════════════ SETUP ══════════════
+let selectedAvatar='🤖';
+function selAv(el){
+  document.querySelectorAll('.av-opt').forEach(e=>e.classList.remove('sel'));
+  el.classList.add('sel');
+  selectedAvatar=el.dataset.av;
+}
+function selDiff(d,el){
+  diff=d;
+  document.querySelectorAll('.diff-opt').forEach(e=>{e.classList.remove('sel-easy','sel-med','sel-hard');});
+  el.classList.add('sel-'+d.replace('medium','med'));
+}
+async function testApiKey(){
+  const key=document.getElementById('apiKeySetup').value.trim();
+  const st=document.getElementById('apiTestStatus');
+  if(!key){st.textContent='⚠ Enter a key first';st.style.color='var(--amber)';return;}
+  st.textContent='Testing...';st.style.color='var(--text2)';
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:10,messages:[{role:'user',content:'hi'}]})});
+    if(r.ok){st.textContent='✓ API Key valid — Real AI mode enabled!';st.style.color='var(--green)';}
+    else{st.textContent='✗ Invalid key ('+r.status+')';st.style.color='var(--red)';}
+  }catch(e){st.textContent='✗ Connection failed';st.style.color='var(--red)';}
+}
+function startGame(){
+  playerName=document.getElementById('playerNameInput').value.trim()||'Agent';
+  playerAvatar=selectedAvatar;
+  apiKey=document.getElementById('apiKeySetup').value.trim();
+  useRealApi=!!apiKey;
+  document.getElementById('playerBadge').textContent=playerAvatar+' '+playerName;
+  updateDiffDisplay();
+  document.getElementById('setup-modal').style.display='none';
+  doReset();
+  updateLeaderboard();
+  updatePersonalStats();
+}
+
+function updateDiffDisplay(){
+  const map={easy:'🟢 Easy — 8Q · 5 lives',medium:'🟡 Medium — 10Q · 3 lives',hard:'🔴 Hard — 14Q · 2 lives'};
+  const badge={easy:'🟢 Easy',medium:'🟡 Medium',hard:'🔴 Hard'};
+  document.getElementById('diffDisplay').textContent=map[diff];
+  document.getElementById('diffBadge').textContent=badge[diff];
+}
+
+// ══════════════ TABS ══════════════
+function switchTab(tab){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('screen-'+tab).classList.add('active');
+  const tabs={game:0,canvas:1,lb:2};
+  document.querySelectorAll('.tab')[tabs[tab]].classList.add('active');
+  if(tab==='lb'){updateLeaderboard();updatePersonalStats();}
+  if(tab==='canvas'){generatePreview();}
+}
+
+// ══════════════ SECTION TOGGLE ══════════════
+function toggleSect(id){
+  const el=document.getElementById(id);
+  const arr=document.getElementById(id+'-a');
+  if(!el)return;
+  el.classList.toggle('collapsed');
+  if(arr)arr.classList.toggle('open',!el.classList.contains('collapsed'));
+}
+
+// ══════════════ GUARDRAILS ══════════════
+const OFFENSIVE=['hate','kill','stupid','idiot','dumb','abuse','racist','sexist','violent','attack'];
+const OFF_TOPIC=['stock','weather','recipe','sport','movie','music','politics','war','religion','covid','bitcoin'];
+const PII_PATTERNS=[/\b\d{10,}\b/,/\b[\w.]+@[\w.]+\.\w+\b/,/\b\d{3}-\d{4}\b/];
+
+function checkGuardrails(prompt){
+  const p=prompt.toLowerCase();
+  let allPass=true;
+  const grLog=document.getElementById('guardrail-log');
+  const checks=[
+    {id:'gr-offensive',cb:'gr-offensive-cb',words:OFFENSIVE,label:'offensive content'},
+    {id:'gr-topic',cb:'gr-topic-cb',words:OFF_TOPIC,label:'off-topic content'},
+  ];
+  checks.forEach(({id,cb,words,label})=>{
+    if(!document.getElementById(cb).checked)return;
+    const hit=words.find(w=>p.includes(w));
+    const el=document.getElementById(id);
+    const st=document.getElementById(id+'-st');
+    if(hit){
+      el.className='gr-item violated';st.className='gr-st st-bad';
+      st.textContent='✗ BLOCKED: '+label;
+      grLog.innerHTML='<span style="color:var(--red)">⚠ Guardrail: '+label+'</span>';
+      allPass=false;
+    } else {
+      el.className='gr-item ok';st.className='gr-st st-ok';st.textContent='✓ PASS';
+    }
+  });
+  // PII
+  if(document.getElementById('gr-pii-cb').checked){
+    const hit=PII_PATTERNS.some(r=>r.test(prompt));
+    const el=document.getElementById('gr-pii');const st=document.getElementById('gr-pii-st');
+    if(hit){
+      el.className='gr-item violated';st.className='gr-st st-bad';st.textContent='✗ BLOCKED: PII detected';
+      grLog.innerHTML='<span style="color:var(--red)">⚠ Guardrail: PII detected</span>';
+      allPass=false;
+    } else {
+      el.className='gr-item ok';st.className='gr-st st-ok';st.textContent='✓ PASS';
+    }
+  }
+  if(allPass)grLog.innerHTML='<span style="color:var(--green)">✓ All guardrails passed</span>';
+  return allPass;
+}
+function updateGuardrails(){checkGuardrails(document.getElementById('promptText').value);}
+
+// ══════════════ PROMPT ANALYSIS ══════════════
+function analyzePrompt(p){
+  const t=p.toLowerCase();
+  let acc=0.45;
+  if(t.includes('step by step'))acc+=.20;
+  if(t.includes('careful'))acc+=.10;
+  if(t.includes('compute')||t.includes('calculate'))acc+=.10;
+  if(t.includes('eliminate')||t.includes('rule out'))acc+=.10;
+  if(t.includes('recall')||t.includes('remember'))acc+=.08;
+  if(t.includes('logic')||t.includes('reasoning'))acc+=.08;
+  if(t.includes('think')||t.includes('analyse')||t.includes('analyze'))acc+=.07;
+  if(t.includes('best answer')||t.includes('correct'))acc+=.07;
+  if(t.includes('grammar')||t.includes('grammatical'))acc+=.06;
+  // model bonus
+  if(selectedModel==='sonnet')acc+=.08;
+  if(selectedModel==='opus')acc+=.15;
+  // skill bonuses
+  if(document.getElementById('sk-math')?.checked)acc+=.03;
+  if(document.getElementById('sk-lang')?.checked)acc+=.03;
+  // always A / random
+  if(t.includes('always pick a')||t.includes('always choose a'))acc-=.40;
+  if(t.includes('random')||t.includes('guess'))acc-=.30;
+  return Math.max(.05,Math.min(.97,acc));
+}
+function runPromptPreview(){
+  const prompt=document.getElementById('promptText').value;
+  if(!checkGuardrails(prompt)){
+    document.getElementById('accVal').textContent='--';
+    document.getElementById('accBar').style.width='0%';
+    document.getElementById('accTier').textContent='Blocked';return;
+  }
+  accuracy=analyzePrompt(prompt);
+  updateAccuracyUI(accuracy);
+}
+function updateAccuracyUI(acc){
+  const pct=Math.round(acc*100);
+  const bar=document.getElementById('accBar'),val=document.getElementById('accVal'),tier=document.getElementById('accTier');
+  bar.style.width=pct+'%';
+  let color,tierText;
+  if(acc>=.80){color='var(--green)';tierText='Excellent';}
+  else if(acc>=.65){color='var(--blue)';tierText='Good';}
+  else if(acc>=.50){color='var(--amber)';tierText='Average';}
+  else if(acc>=.35){color='var(--amber)';tierText='Poor';}
+  else{color='var(--red)';tierText='Terrible';}
+  bar.style.background=color;val.style.color=color;val.textContent=pct+'%';
+  tier.textContent=tierText;tier.style.color=color;
+}
+
+// ══════════════ TOOLS ══════════════
+function useTool(name){
+  if(!questionModal.classList.contains('show'))return;
+  if(tools[name]<=0)return;
+  if(name==='search'&&!canvasConfig.tools.search)return;
+  if(name==='memory'&&!canvasConfig.tools.memory)return;
+  tools[name]=Math.max(0,tools[name]-1);
+  const badge=document.getElementById('tool-'+name+'-badge');
+  const el=document.getElementById('tool-'+name);
+  if(badge)badge.textContent=tools[name]>0?tools[name]+'×':'Used';
+  if(badge&&tools[name]===0)badge.className='tool-badge used-b';
+  if(el&&tools[name]===0)el.classList.add('used');
+  addLog('🔧 Tool: '+name.toUpperCase(),'tool');
+  if(name==='skip'){
+    maze[agent.y][agent.x]=FLOOR;
+    questionModal.classList.remove('show');
+    addLog('⏭️ Question skipped','tool');
+    continueAfterQuestion();return;
+  }
+  if(name==='hint'){
+    const opts=document.querySelectorAll('.opt-btn');
+    const wrong=Array.from({length:4},(_,i)=>i).filter(i=>i!==currentQ.correct);
+    wrong.sort(()=>Math.random()-.5).slice(0,2).forEach(i=>{if(opts[i]){opts[i].style.opacity='0.25';opts[i].style.textDecoration='line-through';}});
+    addLog('💡 Hint: 2 wrong options eliminated','tool');
+  }
+  if(name==='shield'){activeTools.shield=true;addLog('🛡️ Shield active','tool');}
+  if(name==='double'){activeTools.double=true;addLog('✨ 2× Points active','tool');}
+  if(name==='search'){
+    accuracy=Math.min(.97,accuracy+.15);
+    addLog('🔍 Web Search: +15% accuracy for this question','tool');
+  }
+  if(name==='memory'){
+    const cat=currentQ.cat;
+    const mem=agentMemory.categoryStats[cat];
+    if(mem&&mem.correct>0){
+      accuracy=Math.min(.97,accuracy+.10);
+      addLog(`🧠 Memory Recall: ${cat} — ${mem.correct} prev correct (+10%)`, 'mem');
+    }
+  }
+  updateActiveToolBadges();
+}
+function updateActiveToolBadges(){
+  const c=document.getElementById('activeToolBadges');c.innerHTML='';
+  if(activeTools.shield){const b=document.createElement('span');b.className='tag tag-tool';b.textContent='🛡️ Shield';c.appendChild(b);}
+  if(activeTools.double){const b=document.createElement('span');b.className='tag tag-tool';b.textContent='✨ 2×';c.appendChild(b);}
+}
+function refreshToolUI(){
+  Object.keys(tools).forEach(t=>{
+    const el=document.getElementById('tool-'+t);
+    const badge=document.getElementById('tool-'+t+'-badge');
+    if(!el||!badge)return;
+    if(!canvasConfig.tools[t]&&t!=='hint'&&t!=='skip'&&t!=='shield'&&t!=='double'){
+      el.classList.add('off');badge.textContent='OFF';return;
+    }
+    if(tools[t]>0){
+      el.classList.remove('used','off');
+      badge.className='tool-badge';
+      badge.textContent=tools[t]==='Infinity'?'∞':tools[t]+'×';
+    } else {
+      el.classList.add('used');badge.className='tool-badge used-b';badge.textContent='Used';
+    }
+  });
+  document.getElementById('activeToolBadges').innerHTML='';
+}
+
+// ══════════════ MEMORY SYSTEM ══════════════
+let memoryLog=[];
+function updateMemoryPanel(){
+  const container=document.getElementById('memSlots');
+  if(memoryLog.length===0){container.innerHTML='<div class="mem-empty">No memories yet. Start the agent.</div>';return;}
+  container.innerHTML=memoryLog.slice(-6).reverse().map(m=>`
+    <div class="mem-slot">
+      <div class="mem-key">${m.key}</div>
+      <div class="mem-val">${m.val}</div>
+      <div class="mem-age">${m.age}Q ago</div>
+    </div>`).join('');
+  document.getElementById('memSlotsUsed').textContent=memoryLog.length;
+}
+function addMemory(key,val){
+  if(!canvasConfig.memory.category)return;
+  memoryLog=memoryLog.map(m=>({...m,age:m.age+1}));
+  memoryLog.push({key,val,age:0});
+  if(memoryLog.length>20)memoryLog.shift();
+  updateMemoryPanel();
+  addLog(`🧠 Memory: ${key} → ${val}`,'mem');
+}
+function clearMemory(){
+  memoryLog=[];
+  agentMemory={categoryStats:{grammar:{correct:0,wrong:0},logic:{correct:0,wrong:0},math:{correct:0,wrong:0},gk:{correct:0,wrong:0},aws:{correct:0,wrong:0}},streak:0,wrongQuestions:[],seenQuestions:new Set(),pathEfficiency:[]};
+  updateMemoryPanel();
+  addLog('🗑 Agent memory cleared','info');
+}
+
+// ══════════════ REAL API CALL ══════════════
+async function callRealAgent(prompt,question,opts,cat){
+  if(!useRealApi||!apiKey){return null;}
+  const modelMap={'haiku':'claude-haiku-4-5-20251001','sonnet':'claude-sonnet-4-6','opus':'claude-opus-4-6'};
+  const model=modelMap[selectedModel]||'claude-haiku-4-5-20251001';
+  const userMsg=`You are playing a dungeon maze quiz game. Answer this multiple choice question. Reply with ONLY the letter of the correct answer (A, B, C, or D), then a brief explanation after a newline.
+
+Category: ${cat}
+Question: ${question}
+Options:
+${opts.join('\n')}
+
+Your system prompt: ${prompt}`;
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01'},
+      body:JSON.stringify({model,max_tokens:200,messages:[{role:'user',content:userMsg}]})
+    });
+    if(!r.ok)return null;
+    const data=await r.json();
+    const text=data.content[0].text.trim();
+    const letter=text[0].toUpperCase();
+    const idx='ABCD'.indexOf(letter);
+    return{idx:idx>=0?idx:null,explanation:text};
+  }catch(e){return null;}
+}
+
+// ══════════════ AGENT ANSWER ══════════════
+async function triggerAgentAnswer(){
+  document.getElementById('agentAnswerBtn').style.display='none';
+  document.getElementById('thinkingIndicator').style.display='block';
+  document.getElementById('agentReasoning').style.display='none';
+
+  const prompt=document.getElementById('promptText').value;
+  let picked,explanation='';
+  let isRealApi=false;
+
+  // Try real API
+  if(useRealApi&&apiKey){
+    addLog('🌐 Calling Bedrock agent...','api');
+    const result=await callRealAgent(prompt,currentQ.q,currentQ.opts,currentQ.cat);
+    if(result&&result.idx!==null){
+      picked=result.idx;
+      explanation=result.explanation;
+      isRealApi=true;
+      addLog('✅ Real API response received','api');
+    } else {
+      addLog('⚠ API fallback to simulation','api');
+    }
+  }
+
+  if(!isRealApi){
+    // Simulated answer
+    const p=prompt.toLowerCase();
+    if(p.includes('always pick a')||p.includes('always choose a'))picked=0;
+    else if(p.includes('random')||p.includes('guess'))picked=Math.floor(Math.random()*4);
+    else{
+      let acc=accuracy;
+      // Memory boost
+      if(canvasConfig.memory.category){
+        const catMem=agentMemory.categoryStats[currentQ.cat];
+        if(catMem.correct>catMem.wrong)acc=Math.min(.97,acc+.05);
+      }
+      // Streak boost
+      if(canvasConfig.memory.streak&&streak>=3)acc=Math.min(.97,acc+streak*0.05);
+      picked=Math.random()<acc?currentQ.correct:[0,1,2,3].filter(i=>i!==currentQ.correct)[Math.floor(Math.random()*3)];
+    }
+    const catReason={grammar:'Applied grammatical rules and syntax',logic:'Used deductive & logical reasoning',math:'Computed step by step',gk:'Recalled from knowledge base',aws:'Applied AWS cloud knowledge'};
+    const memBoost=canvasConfig.memory.category&&agentMemory.categoryStats[currentQ.cat].correct>0?`\nMemory: ${currentQ.cat} seen before — boosted confidence`:'';
+    const streakBoost=canvasConfig.memory.streak&&streak>0?`\nStreak: ${streak} correct — confidence +${streak*5}%`:'';
+    explanation=`Model: ${selectedModel} (${useRealApi?'Bedrock':'Simulated'})\nAccuracy: ${Math.round(accuracy*100)}%${memBoost}${streakBoost}\nStrategy: ${catReason[currentQ.cat]||'Best guess'}\nSelected: ${String.fromCharCode(65+picked)} — ${picked===currentQ.correct?'Correct ✓':'Incorrect ✗'}`;
+  }
+
+  // Highlight chosen option
+  const opts=document.querySelectorAll('.opt-btn');
+  opts.forEach((o,i)=>{ if(i===picked)o.classList.add('highlight'); });
+
+  document.getElementById('thinkingIndicator').style.display='none';
+  document.getElementById('agentReasoning').textContent=explanation+(isRealApi?'\n[REAL BEDROCK API CALL]':'');
+  document.getElementById('agentReasoning').style.display='block';
+
+  setTimeout(()=>handleAnswer(picked,picked===currentQ.correct),1200);
+}
+
+function handleAnswer(picked,isCorrect){
+  maze[agent.y][agent.x]=FLOOR;
+  const letter=String.fromCharCode(65+picked);
+  const cat=currentQ.cat;
+
+  // Update memory
+  if(isCorrect){
+    agentMemory.categoryStats[cat].correct++;
+    streak++;maxStreak=Math.max(maxStreak,streak);
+    correctCount++;
+    const pts=activeTools.double?40:20;
+    score+=pts;
+    addLog(`✓ ${letter} — Correct! +${pts}${activeTools.double?' (2×!)':''}`,'ok');
+    addMemory(cat+'.correct',`Q${qIndex} answered correctly`);
+    if(streak===3)showToast('🔥 3× Streak Bonus!');
+    if(streak===5)showToast('🚀 5× HOT STREAK!');
+  } else {
+    agentMemory.categoryStats[cat].wrong++;
+    streak=0;wrongCount++;
+    const shielded=activeTools.shield;
+    activeTools.shield=false;
+    if(!shielded){lives=Math.max(0,lives-1);score=Math.max(0,score-5);addLog(`✗ ${letter} — Wrong! −1 life, −5pts`,'wrong');}
+    else{addLog(`✗ ${letter} — Wrong! Shield absorbed 🛡️`,'tool');}
+    if(canvasConfig.memory.wrong)addMemory(cat+'.wrong',`Q${qIndex} incorrect (${letter})`);
+  }
+  activeTools.double=false;
+  updateHUD();updateActiveToolBadges();
+  questionModal.classList.remove('show');
+  if(lives<=0){endGame(false);return;}
+  continueAfterQuestion();
+}
+
+// ══════════════ HUD ══════════════
+function updateHUD(){
+  document.getElementById('vScore').textContent=score;
+  document.getElementById('vLives').textContent=lives>0?'♥'.repeat(Math.min(lives,5)):(diff==='hard'?'♥♥':'♥♥♥');
+  document.getElementById('vCoins').textContent=coins;
+  document.getElementById('vSteps').textContent=steps;
+}
+
+// ══════════════ TIMER ══════════════
+function startTimer(){
+  clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{
+    if(!runStartTime||!isRunning)return;
+    const s=Math.floor((Date.now()-runStartTime)/1000);
+    const m=Math.floor(s/60),ss=s%60;
+    document.getElementById('vTime').textContent=m+':'+(ss<10?'0':'')+ss;
+  },500);
+}
+
+// ══════════════ LOG ══════════════
+function addLog(msg,type){
+  const el=document.createElement('div');el.className='log-entry log-'+type;
+  const ts=runStartTime?Math.floor((Date.now()-runStartTime)/1000):0;
+  const m=String(Math.floor(ts/60)).padStart(2,'0'),s=String(ts%60).padStart(2,'0');
+  el.innerHTML=`<span class="log-ts">[${m}:${s}]</span>${msg}`;
+  logPanel.appendChild(el);logPanel.scrollTop=logPanel.scrollHeight;
+}
+
+// ══════════════ DRAW ══════════════
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(let y=0;y<ROWS;y++) for(let x=0;x<COLS;x++){
+    const cell=maze[y][x],px=x*CELL,py=y*CELL;
+    ctx.fillStyle=cell===WALL?C.wall:C.floor;
+    ctx.fillRect(px,py,CELL,CELL);
+    ctx.strokeStyle=C.grid;ctx.lineWidth=.5;ctx.strokeRect(px,py,CELL,CELL);
+    if(cell===COIN){
+      ctx.beginPath();ctx.arc(px+CELL/2,py+CELL/2,9,0,Math.PI*2);
+      ctx.fillStyle=C.coin;ctx.fill();
+      ctx.fillStyle=C.coinText;ctx.font='bold 9px Arial';
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('¢',px+CELL/2,py+CELL/2+.5);
+    } else if(cell===QUESTION){
+      ctx.beginPath();ctx.arc(px+CELL/2,py+CELL/2,11,0,Math.PI*2);
+      ctx.fillStyle=C.question;ctx.fill();
+      ctx.fillStyle=C.questionText;ctx.font='bold 13px Arial';
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',px+CELL/2,py+CELL/2+1);
+    } else if(cell===EXIT){
+      ctx.fillStyle=C.exit;ctx.fillRect(px+3,py+3,CELL-6,CELL-6);
+      ctx.fillStyle=C.exitText;ctx.font='bold 16px Arial';
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('★',px+CELL/2,py+CELL/2);
+    }
+  }
+  const lx=startX+(agent.x-startX)*Math.min(animProg,1);
+  const ly=startY+(agent.y-startY)*Math.min(animProg,1);
+  const px=lx*CELL+CELL/2,py=ly*CELL+CELL/2;
+  // glow
+  ctx.beginPath();ctx.arc(px,py,18,0,Math.PI*2);
+  ctx.fillStyle='rgba(245,158,11,0.2)';ctx.fill();
+  // sphere
+  const grad=ctx.createRadialGradient(px-4,py-4,2,px,py,15);
+  grad.addColorStop(0,'#ffffff');grad.addColorStop(0.5,'#ffe4a0');grad.addColorStop(1,'#d97706');
+  ctx.beginPath();ctx.arc(px,py,14,0,Math.PI*2);ctx.fillStyle=grad;ctx.fill();
+  ctx.beginPath();ctx.arc(px,py,14,0,Math.PI*2);ctx.strokeStyle='rgba(0,0,0,0.3)';ctx.lineWidth=1.5;ctx.stroke();
+  ctx.font='12px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(playerAvatar,px,py+1);
+}
+
+// ══════════════ PATHFINDING ══════════════
+function bfs(sx,sy,targets){
+  const tset=new Set(targets.map(t=>t.x+','+t.y));
+  const q=[{x:sx,y:sy,path:[]}],vis=new Set([sx+','+sy]);
+  const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
+  while(q.length){
+    const{x,y,path}=q.shift();
+    for(const[dx,dy]of dirs){
+      const nx=x+dx,ny=y+dy,k=nx+','+ny;
+      if(nx>=0&&nx<COLS&&ny>=0&&ny<ROWS&&!vis.has(k)&&maze[ny][nx]!==WALL){
+        vis.add(k);const np=[...path,{x:nx,y:ny}];
+        if(tset.has(k))return np;
+        q.push({x:nx,y:ny,path:np});
+      }
+    }
+  }return null;
+}
+function getTargets(){
+  const targets=[];let qLeft=0;
+  for(let y=0;y<ROWS;y++) for(let x=0;x<COLS;x++){
+    if(maze[y][x]===QUESTION){targets.push({x,y});qLeft++;}
+  }
+  for(let y=0;y<ROWS;y++) for(let x=0;x<COLS;x++){
+    if(maze[y][x]===COIN)targets.push({x,y});
+  }
+  if(qLeft===0)targets.push({x:COLS-1,y:ROWS-1});
+  return targets;
+}
+
+// ══════════════ MOVEMENT ══════════════
+function moveAgent(){
+  const targets=getTargets();
+  if(!targets.length)return;
+  const path=bfs(agent.x,agent.y,targets);
+  if(!path||!path.length){addLog('Agent stuck — no path','wrong');return;}
+  startX=agent.x;startY=agent.y;
+  agent.x=path[0].x;agent.y=path[0].y;
+  animProg=0;steps++;
+  document.getElementById('vSteps').textContent=steps;
+  animate();
+}
+function animate(){
+  animProg+=0.18;draw();
+  if(animProg<1){requestAnimationFrame(animate);}else{checkCell();}
+}
+function checkCell(){
+  const cell=maze[agent.y][agent.x];
+  if(cell===COIN){
+    maze[agent.y][agent.x]=FLOOR;coins+=10;score+=10;
+    updateHUD();addLog('→ Coin +10','coin');draw();
+    if(isRunning)gameLoop=setTimeout(moveAgent,getDelay());
+  } else if(cell===QUESTION){showModal();}
+  else if(cell===EXIT){score+=50+(diff==='hard'?30:diff==='medium'?15:0);updateHUD();addLog('★ Exit! +bonus','win');endGame(true);}
+  else{addLog('→ ('+agent.x+','+agent.y+')','move');if(isRunning)gameLoop=setTimeout(moveAgent,getDelay());}
+}
+function continueAfterQuestion(){updateHUD();draw();if(isRunning)gameLoop=setTimeout(moveAgent,getDelay());}
+function getDelay(){return 700-(parseInt(document.getElementById('speedSlider').value)-1)*140;}
+
+// ══════════════ QUESTION MODAL ══════════════
+function showModal(){
+  currentQ=QUESTIONS[qIndex%QUESTIONS.length];qIndex++;
+  agentMemory.seenQuestions.add(currentQ.q);
+  document.getElementById('modalQ').textContent=currentQ.q;
+  document.getElementById('modalCat').textContent=currentQ.cat.toUpperCase()+' · Q'+qIndex+(useRealApi?' · REAL AI':'');
+  const opts=document.getElementById('modalOpts');opts.innerHTML='';
+  currentQ.opts.forEach((o,i)=>{
+    const d=document.createElement('div');d.className='opt-btn';
+    d.innerHTML=`<span class="opt-letter">${String.fromCharCode(65+i)}</span><span>${o.replace(/^[A-D]\) /,'')}</span>`;
+    opts.appendChild(d);
+  });
+  document.getElementById('agentReasoning').style.display='none';
+  document.getElementById('thinkingIndicator').style.display='none';
+  document.getElementById('agentAnswerBtn').style.display='flex';
+  document.getElementById('modalNote').textContent=useRealApi?'Real Bedrock AI will answer this question via API.':'Simulated agent will reason based on your prompt.';
+  const tb=document.getElementById('modalToolBtns');tb.innerHTML='';
+  const modalBar=document.getElementById('modalToolBar');modalBar.innerHTML='';
+  // quick tool buttons in modal
+  ['hint','skip','shield','double'].forEach(name=>{
+    if(tools[name]>0){
+      const b=document.createElement('button');b.className='btn btn-ghost';b.style.fontSize='10px';b.style.padding='4px 8px';
+      const icons={hint:'💡 Hint',skip:'⏭ Skip',shield:'🛡️ Shield',double:'✨ 2×'};
+      b.textContent=icons[name];b.onclick=()=>useTool(name);modalBar.appendChild(b);
+    }
+  });
+  questionModal.classList.add('show');
+  addLog('❓ Challenge! ('+currentQ.cat+')'+(useRealApi?' → calling Bedrock':''),'q');
+}
+
+// ══════════════ GAME FLOW ══════════════
+function endGame(won){
+  isRunning=false;clearTimeout(gameLoop);clearInterval(timerInterval);
+  document.getElementById('runBtn').textContent='▶ Run Agent';
+  document.getElementById('runBtn').className='btn btn-amber';
+  setStatus(won?'Completed':'Game Over','green');
+  const elapsed=runStartTime?Math.floor((Date.now()-runStartTime)/1000):0;
+  const m=Math.floor(elapsed/60),s=elapsed%60;
+  const timeStr=m+':'+(s<10?'0':'')+s;
+  const banner=document.getElementById('gameBanner');
+  banner.style.display='block';banner.className='banner '+(won?'win':'lose');
+  document.getElementById('bannerTitle').textContent=won?'🏆 Maze Completed!':'💀 Game Over';
+  const acc=correctCount+wrongCount>0?Math.round(correctCount/(correctCount+wrongCount)*100):0;
+  document.getElementById('bannerStats').textContent=`Score: ${score}  ·  Coins: ${coins}  ·  Steps: ${steps}  ·  Acc: ${acc}%  ·  Time: ${timeStr}`;
+  // Save to history
+  const run={name:playerName,avatar:playerAvatar,score,diff,time:timeStr,acc,correctCount,wrongCount,maxStreak,ts:Date.now(),won};
+  personalHistory.unshift(run);
+  if(personalHistory.length>20)personalHistory=personalHistory.slice(0,20);
+  localStorage.setItem('dmPersonalHistory',JSON.stringify(personalHistory));
+  // Update best
+  if(!personalBest||score>personalBest.score){
+    personalBest={score,diff,time:timeStr,ts:Date.now()};
+    localStorage.setItem('dmPersonalBest',JSON.stringify(personalBest));
+    if(won)showToast('🎉 New Personal Best: '+score+'!');
+  }
+  // Add to leaderboard
+  if(won){
+    lbData.push({name:playerName,avatar:playerAvatar,score,diff,time:timeStr,ts:Date.now(),isMe:true});
+    lbData.sort((a,b)=>b.score-a.score);
+    localStorage.setItem('dmLb',JSON.stringify(lbData.slice(0,50)));
+  }
+}
+function doReset(){
+  isRunning=false;clearTimeout(gameLoop);clearInterval(timerInterval);
+  const livesMap={easy:5,medium:3,hard:2};
+  score=0;lives=livesMap[diff]||3;coins=0;steps=0;qIndex=0;accuracy=0.45;
+  correctCount=0;wrongCount=0;streak=0;maxStreak=0;
+  agent={x:0,y:0};animProg=1;startX=0;startY=0;
+  tools={hint:1,skip:1,shield:1,double:1,
+    search:canvasConfig.tools.search?2:0,
+    memory:canvasConfig.tools.memory?999:0};
+  activeTools={hint:false,shield:false,double:false};
+  runStartTime=null;
+  QUESTIONS=buildQuestionSet();
+  maze=(diff==='hard'?MAZE_HARD:MAZE_FIXED).map(r=>[...r]);
+  updateHUD();draw();refreshToolUI();updateAccuracyUI(0.45);
+  document.getElementById('vTime').textContent='0:00';
+  logPanel.innerHTML='<div class="log-entry log-info"><span class="log-ts">[00:00]</span>Console ready. '+(useRealApi?'🌐 Real Bedrock AI enabled.':'Simulated mode.')+' Click Run.</div>';
+  document.getElementById('gameBanner').style.display='none';
+  questionModal.classList.remove('show');
+  document.getElementById('runBtn').textContent='▶ Run Agent';
+  document.getElementById('runBtn').className='btn btn-amber';
+  setStatus('Ready','text2');
+  checkGuardrails(document.getElementById('promptText').value);
+  updateDiffDisplay();
+}
+function toggleRun(){
+  if(isRunning){
+    isRunning=false;clearTimeout(gameLoop);clearInterval(timerInterval);
+    document.getElementById('runBtn').textContent='▶ Run Agent';
+    document.getElementById('runBtn').className='btn btn-amber';
+    setStatus('Paused','text2');
+  } else {
+    const prompt=document.getElementById('promptText').value;
+    if(!checkGuardrails(prompt)){addLog('⚠ Guardrail violation — blocked','gr');return;}
+    accuracy=analyzePrompt(prompt);updateAccuracyUI(accuracy);
+    isRunning=true;runStartTime=Date.now();
+    startTimer();
+    document.getElementById('runBtn').textContent='■ Stop';
+    document.getElementById('runBtn').className='btn btn-stop';
+    setStatus('Running','green');
+    addLog('Agent deployed — acc:'+Math.round(accuracy*100)+'% model:'+selectedModel,'info');
+    gameLoop=setTimeout(moveAgent,getDelay());
+  }
+}
+function setStatus(text,color){
+  document.getElementById('statusText').textContent=text;
+  document.getElementById('statusText').style.color='var(--'+color+')';
+  const dot=document.getElementById('statusDot');
+  dot.style.background=color==='green'?'var(--green)':color==='red'?'var(--red)':'var(--text3)';
+}
+
+// ══════════════ TOAST ══════════════
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ══════════════ PROMPT CHIPS ══════════════
+document.querySelectorAll('.chip').forEach(chip=>{
+  chip.onclick=()=>{
+    document.getElementById('promptText').value=chip.dataset.prompt;
+    document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+    chip.classList.add('on');runPromptPreview();
+  };
+});
+
+// ══════════════ LEADERBOARD ══════════════
+function lbFilter(type,el){
+  lbTimeFilter=type;
+  document.querySelectorAll('[id^="lbf-"]').forEach(e=>{if(['lbf-all','lbf-today'].includes(e.id))e.classList.remove('on');});
+  el.classList.add('on');updateLeaderboard();
+}
+function lbFilterDiff(d,el){
+  el.classList.toggle('on');
+  lbDiffFilter=Array.from(document.querySelectorAll('[id^="lbf-"]')).filter(e=>e.id.startsWith('lbf-easy')||e.id.startsWith('lbf-med')||e.id.startsWith('lbf-hard')).filter(e=>e.classList.contains('on')).map(e=>e.id.replace('lbf-','').replace('med','medium'));
+  updateLeaderboard();
+}
+function updateLeaderboard(){
+  let data=[...lbData];
+  if(lbTimeFilter==='today'){const today=new Date().setHours(0,0,0,0);data=data.filter(r=>r.ts>=today);}
+  if(lbDiffFilter.length>0)data=data.filter(r=>lbDiffFilter.includes(r.diff));
+  data.sort((a,b)=>b.score-a.score);
+  const rankColors=['g1','g2','g3'];
+  const rankEmoji=['🥇','🥈','🥉'];
+  const diffLabel={easy:'<span class="lb-diff easy">Easy</span>',medium:'<span class="lb-diff medium">Med</span>',hard:'<span class="lb-diff hard">Hard</span>'};
+  const container=document.getElementById('lbGlobal');
+  if(data.length===0){container.innerHTML='<div style="padding:16px;text-align:center;font-size:11px;color:var(--text3);">No entries yet.</div>';return;}
+  container.innerHTML=data.slice(0,10).map((r,i)=>`
+    <div class="lb-row${r.isMe&&r.name===playerName?' me':''}">
+      <div class="lb-rank ${rankColors[i]||''}">${i<3?rankEmoji[i]:(i+1)}</div>
+      <div class="lb-player"><div class="lb-avatar" style="background:var(--surface2)">${r.avatar||'🤖'}</div>${r.name}</div>
+      <div class="lb-score">${r.score}</div>
+      ${diffLabel[r.diff]||'<span>—</span>'}
+      <div class="lb-time">${r.time||'—'}</div>
+    </div>`).join('');
+}
+function updatePersonalStats(){
+  document.getElementById('statBest').textContent=personalBest?personalBest.score:'—';
+  document.getElementById('statGames').textContent=personalHistory.length;
+  const totalC=personalHistory.reduce((a,r)=>a+(r.correctCount||0),0);
+  const totalQ=personalHistory.reduce((a,r)=>a+(r.correctCount||0)+(r.wrongCount||0),0);
+  document.getElementById('statAcc').textContent=totalQ>0?Math.round(totalC/totalQ*100)+'%':'—';
+  document.getElementById('statStreak').textContent=personalHistory.reduce((a,r)=>Math.max(a,r.maxStreak||0),0);
+  // Personal history
+  const phContainer=document.getElementById('lbPersonal');
+  if(personalHistory.length===0){phContainer.innerHTML='<div style="padding:16px;text-align:center;font-size:11px;color:var(--text3);">No runs yet. Play to build history!</div>';return;}
+  phContainer.innerHTML=personalHistory.slice(0,10).map((r,i)=>`
+    <div class="lb-row">
+      <div class="lb-rank" style="color:var(--text2)">${i+1}</div>
+      <div class="lb-player"><div class="lb-avatar" style="background:var(--surface2)">${r.avatar||'🤖'}</div>${r.won?'✓':r.name}</div>
+      <div class="lb-score">${r.score}</div>
+      <div class="lb-diff ${r.diff}">${r.diff.slice(0,3)}</div>
+      <div class="lb-time">${r.time}</div>
+    </div>`).join('');
+}
+
+// ══════════════ AGENT CANVAS ══════════════
+let toolConfigState={hint:true,skip:true,shield:true,double:true,search:false,memory:false};
+function toggleToolConfig(name){
+  toolConfigState[name]=!toolConfigState[name];
+  const el=document.getElementById('tc-'+name);
+  el.classList.toggle('sel',toolConfigState[name]);
+}
+let selectedModelCanvas='haiku';
+function selModel(m,el){
+  selectedModelCanvas=m;
+  document.querySelectorAll('.model-option').forEach(e=>e.classList.remove('sel'));
+  el.classList.add('sel');
+  document.getElementById('modelTag').textContent='claude-'+m;
+}
+function generatePreview(){
+  const memCfg={category:document.getElementById('mem-cat').checked,streak:document.getElementById('mem-streak').checked,wrong:document.getElementById('mem-wrong').checked,path:document.getElementById('mem-path').checked};
+  const skillCfg={math:document.getElementById('sk-math').checked,language:document.getElementById('sk-lang').checked,gk:document.getElementById('sk-gk').checked};
+  const toolCfg={...toolConfigState};
+  let baseAcc=0.45;
+  if(selectedModelCanvas==='sonnet')baseAcc+=0.08;
+  if(selectedModelCanvas==='opus')baseAcc+=0.15;
+  if(skillCfg.math)baseAcc+=0.03;if(skillCfg.language)baseAcc+=0.03;if(skillCfg.gk)baseAcc+=0.02;
+  const cfg={model:'claude-'+selectedModelCanvas,tools:Object.entries(toolCfg).filter(([,v])=>v).map(([k])=>k),memory:memCfg,skills:skillCfg,estimatedAccuracy:Math.round(baseAcc*100)+'%'};
+  document.getElementById('previewJson').textContent=JSON.stringify(cfg,null,2);
+  const toolList=cfg.tools.join(', ')||'none';
+  const memList=Object.entries(memCfg).filter(([,v])=>v).map(([k])=>k).join(', ')||'none';
+  const skillList=Object.entries(skillCfg).filter(([,v])=>v).map(([k])=>k).join(', ')||'none';
+  document.getElementById('previewDesc').textContent=`This agent uses ${cfg.model} as its foundation model.
+
+Active Tools: ${toolList}
+Active Memory: ${memList}
+Active Skills: ${skillList}
+
+Estimated base accuracy: ${cfg.estimatedAccuracy}
+
+The agent will ${memCfg.streak?'track answer streaks to boost confidence.':'not track streaks.'} ${memCfg.wrong?'It learns from mistakes and avoids repeating them.':''} ${toolCfg.search?'It can search for unknown facts (costs 1 life).':''} ${toolCfg.memory?'Memory Recall boosts accuracy on repeated categories.':''}`;
+}
+function applyCanvasConfig(){
+  canvasConfig={
+    tools:{...toolConfigState},
+    memory:{category:document.getElementById('mem-cat').checked,streak:document.getElementById('mem-streak').checked,wrong:document.getElementById('mem-wrong').checked,path:document.getElementById('mem-path').checked},
+    skills:{math:document.getElementById('sk-math').checked,language:document.getElementById('sk-lang').checked,gk:document.getElementById('sk-gk').checked},
+    model:selectedModelCanvas
+  };
+  selectedModel=selectedModelCanvas;
+  refreshToolUI();
+  showToast('✓ Agent config applied!');
+  switchTab('game');
+}
+
+// ══════════════ INIT ══════════════
+maze=MAZE_FIXED.map(r=>[...r]);
+agent={x:0,y:0};
+score=0;lives=3;coins=0;steps=0;qIndex=0;accuracy=0.45;animProg=1;
+draw();updateHUD();
+checkGuardrails(document.getElementById('promptText').value);
+</script>
+</body>
+</html>
